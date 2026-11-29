@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-const CURRENT_DATA_VERSION = "2026_11_27_SYLLABUS_EXTRA_V3";
+const CURRENT_DATA_VERSION = "2026_11_29_CHM_028_V4";
 
 function getAllBuiltinQuestions() {
   const list = (typeof SAMPLE_QUESTIONS !== 'undefined' && Array.isArray(SAMPLE_QUESTIONS)) ? [...SAMPLE_QUESTIONS] : [];
@@ -66,6 +66,16 @@ function getAllBuiltinQuestions() {
   // Merge Tradesman CHM 170/2014 questions
   if (typeof PSC_TRADESMAN_170_QUESTIONS !== 'undefined' && Array.isArray(PSC_TRADESMAN_170_QUESTIONS)) {
     PSC_TRADESMAN_170_QUESTIONS.forEach(q => {
+      if (!existingIds.has(q.id)) {
+        list.push(q);
+        existingIds.add(q.id);
+      }
+    });
+  }
+
+  // Merge CH&M 028/2024 questions
+  if (typeof PSC_CHM_028_QUESTIONS !== 'undefined' && Array.isArray(PSC_CHM_028_QUESTIONS)) {
+    PSC_CHM_028_QUESTIONS.forEach(q => {
       if (!existingIds.has(q.id)) {
         list.push(q);
         existingIds.add(q.id);
@@ -123,6 +133,16 @@ function loadQuestions() {
 
       if (typeof PSC_TRADESMAN_170_QUESTIONS !== 'undefined' && Array.isArray(PSC_TRADESMAN_170_QUESTIONS)) {
         PSC_TRADESMAN_170_QUESTIONS.forEach(q => {
+          if (!existingIds.has(q.id)) {
+            state.questions.push(q);
+            existingIds.add(q.id);
+            addedNew = true;
+          }
+        });
+      }
+
+      if (typeof PSC_CHM_028_QUESTIONS !== 'undefined' && Array.isArray(PSC_CHM_028_QUESTIONS)) {
+        PSC_CHM_028_QUESTIONS.forEach(q => {
           if (!existingIds.has(q.id)) {
             state.questions.push(q);
             existingIds.add(q.id);
@@ -209,6 +229,7 @@ function renderDashboard() {
     const done = qs.filter(q => completedSet.has(q.id)).length;
     el.innerText = `${done}/${qs.length} Done`;
   };
+  updatePaperProg('prog-paper-028', 'PSC_CHM_028_2024');
   updatePaperProg('prog-paper-170', 'PSC_Tradesman_170_2014');
   updatePaperProg('prog-paper-191', 'PSC_Tradesman_191_2015');
   updatePaperProg('prog-paper-147', 'PSC_Previous_Exam');
@@ -523,6 +544,55 @@ function startFullMockExam() {
     currentIndex: 0,
     userAnswers: {},
     timeRemaining: 75 * 60, // 75 minutes in seconds
+    timerInterval: null,
+    isSubmitted: false
+  };
+
+  initQuizUI();
+  startExamTimer();
+}
+
+// Start CH&M 028/2024 Practice Mode (100 Qs, 100% Technical)
+function startChm028Practice() {
+  const questions = (typeof PSC_CHM_028_QUESTIONS !== 'undefined' && PSC_CHM_028_QUESTIONS.length > 0)
+    ? PSC_CHM_028_QUESTIONS
+    : state.questions.filter(q => q.sheetName === "PSC_CHM_028_2024");
+
+  if (!questions || questions.length === 0) {
+    alert("CH&M 028/2024 questions not found! Please check psc_chm_028_2024.js or sync with Google Sheets.");
+    return;
+  }
+
+  state.activeSession = {
+    mode: 'practice',
+    title: 'CH&M Instr/Demtr (Code: 028/2024) - Practice',
+    questions: [...questions],
+    currentIndex: 0,
+    userAnswers: {},
+    isSubmitted: false
+  };
+
+  initQuizUI();
+}
+
+// Start CH&M 028/2024 Full Exam Mode (100 Qs, 90 Minutes, -0.33 mark)
+function startChm028Exam() {
+  const questions = (typeof PSC_CHM_028_QUESTIONS !== 'undefined' && PSC_CHM_028_QUESTIONS.length > 0)
+    ? PSC_CHM_028_QUESTIONS
+    : state.questions.filter(q => q.sheetName === "PSC_CHM_028_2024");
+
+  if (!questions || questions.length === 0) {
+    alert("CH&M 028/2024 questions not found! Please check psc_chm_028_2024.js or sync with Google Sheets.");
+    return;
+  }
+
+  state.activeSession = {
+    mode: 'exam',
+    title: 'CH&M Instr/Demtr Exam (Code: 028/2024 - 100 Qs)',
+    questions: [...questions],
+    currentIndex: 0,
+    userAnswers: {},
+    timeRemaining: 90 * 60, // 1 hour 30 minutes per booklet
     timerInterval: null,
     isSubmitted: false
   };
@@ -1358,6 +1428,10 @@ async function syncWithGoogleSheet(isAutoSync = false) {
       const hasTradesman170InSync = merged.some(q => q.sheetName === "PSC_Tradesman_170_2014");
       if (!hasTradesman170InSync && typeof PSC_TRADESMAN_170_QUESTIONS !== 'undefined') {
         merged = merged.concat(PSC_TRADESMAN_170_QUESTIONS);
+      }
+      const hasChm028InSync = merged.some(q => q.sheetName === "PSC_CHM_028_2024");
+      if (!hasChm028InSync && typeof PSC_CHM_028_QUESTIONS !== 'undefined') {
+        merged = merged.concat(PSC_CHM_028_QUESTIONS);
       }
       if (typeof SYLLABUS_EXTRA_QUESTIONS !== 'undefined') {
         const syncedIds = new Set(merged.map(q => q.id));
