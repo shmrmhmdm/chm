@@ -177,8 +177,41 @@ function navigate(viewName) {
 
 // Render Dashboard
 function renderDashboard() {
-  // Update stats
-  document.getElementById('stat-total-questions').innerText = state.questions.length;
+  // Update stats & Overall Question Bank Completion
+  const totalCount = state.questions.length;
+  const questionIdSet = new Set(state.questions.map(q => q.id));
+  const completedSet = new Set([
+    ...(state.attemptedIds || []),
+    ...Object.keys(state.answerHistory || {})
+  ].filter(id => questionIdSet.has(id)));
+  const completedCount = completedSet.size;
+  const remainingCount = Math.max(0, totalCount - completedCount);
+  const completionPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  document.getElementById('stat-total-questions').innerText = totalCount;
+  const subEl = document.getElementById('stat-completed-sub');
+  if (subEl) subEl.innerText = `Done: ${completedCount} (${completionPct}%)`;
+
+  const ovText = document.getElementById('overall-progress-text');
+  const ovRem = document.getElementById('overall-remaining-text');
+  const ovPct = document.getElementById('overall-progress-pct');
+  const ovBar = document.getElementById('overall-progress-bar');
+  if (ovText) ovText.innerText = `${completedCount} / ${totalCount}`;
+  if (ovRem) ovRem.innerText = `${remainingCount}`;
+  if (ovPct) ovPct.innerText = `${completionPct}%`;
+  if (ovBar) ovBar.style.width = `${completionPct}%`;
+
+  // Update Previous Paper Progress Badges
+  const updatePaperProg = (elId, sheetName) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const qs = state.questions.filter(q => q.sheetName === sheetName);
+    const done = qs.filter(q => completedSet.has(q.id)).length;
+    el.innerText = `${done}/${qs.length} Done`;
+  };
+  updatePaperProg('prog-paper-170', 'PSC_Tradesman_170_2014');
+  updatePaperProg('prog-paper-191', 'PSC_Tradesman_191_2015');
+  updatePaperProg('prog-paper-147', 'PSC_Previous_Exam');
   
   const total = state.stats.attempted || 0;
   const correct = state.stats.correct || 0;
@@ -204,6 +237,7 @@ function renderDashboard() {
   MODULE_DEFINITIONS.forEach(mod => {
     const modQuestions = state.questions.filter(q => q.sheetName === mod.id);
     const count = modQuestions.length;
+    const modDone = modQuestions.filter(q => completedSet.has(q.id)).length;
 
     const card = document.createElement('div');
     card.className = "bg-white rounded-2xl p-5 shadow-sm border border-slate-200 hover:border-indigo-400 hover:shadow-md transition flex flex-col justify-between";
@@ -214,7 +248,7 @@ function renderDashboard() {
             ${mod.marks} Marks
           </span>
           <span class="text-xs text-slate-500 font-medium">
-            <i class="fa-solid fa-list-check text-slate-400 mr-1"></i> ${count} Questions
+            <i class="fa-solid fa-circle-check text-emerald-500 mr-1"></i> <strong class="text-slate-800">${modDone}</strong> / ${count} Done
           </span>
         </div>
         <h4 class="font-bold text-slate-800 text-base mb-1">${mod.name}</h4>

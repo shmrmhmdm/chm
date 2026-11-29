@@ -279,6 +279,27 @@
         </div>
       </div>
 
+      <!-- Overall Question Bank Progress Banner -->
+      <div class="bento-card bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-base">
+              <i class="fa-solid fa-bars-progress"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">ആകെ ചോദ്യങ്ങളുടെ പുരോഗതി (Overall Question Bank Progress)</div>
+              <div class="text-xs text-slate-500">
+                ഇതുവരെ ചെയ്തത്: <strong id="overall-progress-text" class="text-indigo-700">0 / 0</strong> ചോദ്യങ്ങൾ • ബാക്കിയുള്ളത്: <strong id="overall-remaining-text" class="text-slate-700">0</strong>
+              </div>
+            </div>
+          </div>
+          <span id="overall-progress-pct" class="text-sm font-black px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+          <div id="overall-progress-bar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
       <!-- Quick Stats Card -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center gap-4">
@@ -288,6 +309,7 @@
           <div>
             <div id="stat-total-questions" class="text-2xl font-black text-slate-800">0</div>
             <div class="text-xs font-medium text-slate-500">Total Questions</div>
+            <div id="stat-completed-sub" class="text-[11px] font-bold text-emerald-600 mt-0.5">Done: 0 (0%)</div>
           </div>
         </div>
 
@@ -391,7 +413,7 @@
                 <span class="bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-black px-2.5 py-0.5 rounded-full">
                   Code: 170/2014
                 </span>
-                <span class="text-[11px] font-bold text-slate-400">17/10/2014 • 100 Qs</span>
+                <span id="prog-paper-170" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">0/100 Done</span>
               </div>
               <h4 class="text-lg font-extrabold text-slate-900 leading-snug">
                 Tradesman (CHM) – Full Paper
@@ -421,7 +443,7 @@
                 <span class="bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-black px-2.5 py-0.5 rounded-full">
                   Code: 191/2015
                 </span>
-                <span class="text-[11px] font-bold text-slate-400">09/10/2015 • 83 Qs</span>
+                <span id="prog-paper-191" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">0/83 Done</span>
               </div>
               <h4 class="text-lg font-extrabold text-slate-900 leading-snug">
                 Tradesman (CHM) – Official
@@ -451,7 +473,7 @@
                 <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-black px-2.5 py-0.5 rounded-full">
                   Code: 147/2023
                 </span>
-                <span class="text-[11px] font-bold text-slate-400">11/08/2023 • 100 Qs</span>
+                <span id="prog-paper-147" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">0/100 Done</span>
               </div>
               <h4 class="text-lg font-extrabold text-slate-900 leading-snug">
                 Junior Instructor (COPA)
