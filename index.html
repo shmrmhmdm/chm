@@ -635,11 +635,15 @@
           <!-- Dynamically filled options -->
         </div>
 
-        <!-- Practice Mode Quick Action Button -->
-        <div id="practice-quick-actions" class="flex items-center justify-between pt-1">
+        <!-- Practice Mode Quick Action Buttons -->
+        <div id="practice-quick-actions" class="flex items-center justify-between flex-wrap gap-2 pt-1">
           <button id="btn-toggle-explain" onclick="toggleExplanation()" class="text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 shadow-sm">
             <i class="fa-solid fa-lightbulb text-amber-500 text-sm"></i>
             <span>വിശദീകരണം കാണുക (Show Explanation)</span>
+          </button>
+          <button id="btn-toggle-ai" onclick="toggleQuestionAiBox()" class="text-xs font-bold text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-300 px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-robot text-violet-600 text-sm"></i>
+            <span>🤖 AI-യോട് ചോദിക്കുക (Ask AI)</span>
           </button>
         </div>
 
@@ -650,6 +654,44 @@
             <span>Explanation & Syllabus Reference:</span>
           </div>
           <div id="explanation-text" class="text-slate-700 leading-relaxed"></div>
+        </div>
+
+        <!-- Per-Question AI Doubt Solver Box -->
+        <div id="ai-question-tutor" class="hidden bg-violet-50/70 border border-violet-200 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 border-b border-violet-200/70 pb-2">
+            <div class="flex items-center gap-2 font-bold text-violet-900 text-sm sm:text-base">
+              <i class="fa-solid fa-wand-magic-sparkles text-violet-600"></i>
+              <span>AI Doubt Solver (ഈ ചോദ്യത്തെക്കുറിച്ച് ചോദിക്കാം)</span>
+            </div>
+            <button onclick="toggleQuestionAiBox(false)" class="text-slate-400 hover:text-slate-700 text-xs px-2 py-1 rounded-lg hover:bg-violet-100 transition" title="Close">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <!-- Quick 1-Tap Prompt Chips -->
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="askQuestionAi('ഈ ചോദ്യവും ഉത്തരവും വളരെ ലളിതമായി മലയാളത്തിൽ വിശദീകരിക്കാമോ?')" class="text-[11px] font-bold bg-white hover:bg-violet-100 text-violet-800 border border-violet-200 px-2.5 py-1 rounded-full transition shadow-sm">
+              💡 ലളിതമായി വിശദീകരിക്കുക
+            </button>
+            <button onclick="askQuestionAi('മറ്റു 3 ഓപ്ഷനുകൾ എന്തുകൊണ്ട് തെറ്റാണെന്ന് വിശദീകരിക്കാമോ?')" class="text-[11px] font-bold bg-white hover:bg-violet-100 text-violet-800 border border-violet-200 px-2.5 py-1 rounded-full transition shadow-sm">
+              🔍 മറ്റുള്ളവ എന്തുകൊണ്ട് തെറ്റ്?
+            </button>
+            <button onclick="askQuestionAi('ഈ ടോപ്പിക്കിൽ PSC പരീക്ഷയ്ക്ക് വരാൻ സാധ്യതയുള്ള പ്രധാന പോയിന്റുകൾ (Short Note) നൽകാമോ?')" class="text-[11px] font-bold bg-white hover:bg-violet-100 text-violet-800 border border-violet-200 px-2.5 py-1 rounded-full transition shadow-sm">
+              📝 PSC Short Note
+            </button>
+          </div>
+
+          <!-- Chat History for Current Question -->
+          <div id="ai-question-chat" class="hidden space-y-2.5 max-h-80 overflow-y-auto custom-scrollbar pr-1"></div>
+
+          <!-- Input Row -->
+          <form onsubmit="event.preventDefault(); askQuestionAi();" class="flex items-center gap-2">
+            <input type="text" id="ai-question-input" placeholder="നിങ്ങളുടെ സംശയം മലയാളത്തിലോ ഇംഗ്ലീഷിലോ ടൈപ്പ് ചെയ്യുക..." class="flex-1 bg-white border border-violet-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-400" />
+            <button type="submit" id="ai-question-send-btn" class="bg-violet-600 hover:bg-violet-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5 shadow-sm shrink-0">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span class="hidden sm:inline">Ask AI</span>
+            </button>
+          </form>
         </div>
       </div>
 

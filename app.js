@@ -1010,13 +1010,24 @@ function renderCurrentQuestion() {
     explanationBox.classList.add('hidden');
   }
 
-  // Quick Action Button (Practice mode show explanation toggle)
+  // Quick Action Button (Practice mode show explanation & Ask AI toggle)
   const quickActions = document.getElementById('practice-quick-actions');
+  const aiTutorBox = document.getElementById('ai-question-tutor');
   if (quickActions) {
     if (session.mode === 'practice' || session.isSubmitted) {
       quickActions.classList.remove('hidden');
+      if (aiTutorBox) {
+        const isAiOpen = Boolean(session.aiOpenMap && session.aiOpenMap[q.id]);
+        if (isAiOpen) {
+          aiTutorBox.classList.remove('hidden');
+          renderQuestionAiChat();
+        } else {
+          aiTutorBox.classList.add('hidden');
+        }
+      }
     } else {
       quickActions.classList.add('hidden');
+      if (aiTutorBox) aiTutorBox.classList.add('hidden');
     }
   }
 
@@ -1041,6 +1052,165 @@ function toggleExplanation() {
     textEl.innerHTML = formatExplanation(q.explanation, q.explanation_malayalam);
   } else {
     box.classList.add('hidden');
+  }
+}
+
+// Toggle Per-Question AI Doubt Solver Box
+function toggleQuestionAiBox(forceState) {
+  const session = state.activeSession;
+  if (!session) return;
+  const q = session.questions[session.currentIndex];
+  const box = document.getElementById('ai-question-tutor');
+  if (!q || !box) return;
+
+  session.aiOpenMap = session.aiOpenMap || {};
+  const nextState = typeof forceState === 'boolean' ? forceState : box.classList.contains('hidden');
+  session.aiOpenMap[q.id] = nextState;
+
+  if (nextState) {
+    box.classList.remove('hidden');
+    renderQuestionAiChat();
+    const input = document.getElementById('ai-question-input');
+    if (input) input.focus();
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+function escapeHtmlText(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatAiTutorText(raw) {
+  let safe = escapeHtmlText(raw);
+  safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  safe = safe.replace(/`([^`]+)`/g, '<code class="bg-violet-100 text-violet-900 px-1 py-0.5 rounded text-xs font-mono">$1</code>');
+  safe = safe.replace(/\n/g, '<br>');
+  return safe;
+}
+
+function renderQuestionAiChat() {
+  const session = state.activeSession;
+  if (!session) return;
+  const q = session.questions[session.currentIndex];
+  const chatEl = document.getElementById('ai-question-chat');
+  if (!q || !chatEl) return;
+
+  const history = (session.aiChats && session.aiChats[q.id]) ? session.aiChats[q.id] : [];
+  if (history.length === 0) {
+    chatEl.classList.add('hidden');
+    chatEl.innerHTML = '';
+    return;
+  }
+
+  chatEl.classList.remove('hidden');
+  chatEl.innerHTML = history.map(msg => {
+    if (msg.role === 'user') {
+      return `
+        <div class="flex justify-end">
+          <div class="bg-violet-600 text-white text-xs sm:text-sm px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[85%] shadow-sm">
+            ${escapeHtmlText(msg.text)}
+          </div>
+        </div>`;
+    }
+    return `
+      <div class="flex justify-start">
+        <div class="bg-white border border-violet-200 text-slate-800 text-xs sm:text-sm px-3.5 py-2.5 rounded-2xl rounded-tl-sm max-w-[95%] shadow-sm leading-relaxed">
+          <div class="flex items-center gap-1.5 text-[11px] font-bold text-violet-700 mb-1">
+            <i class="fa-solid fa-robot"></i>
+            <span>AI Tutor</span>
+          </div>
+          <div>${formatAiTutorText(msg.text)}</div>
+        </div>
+      </div>`;
+  }).join('');
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+async function askQuestionAi(presetPrompt) {
+  const session = state.activeSession;
+  if (!session) return;
+  const q = session.questions[session.currentIndex];
+  if (!q) return;
+
+  const inputEl = document.getElementById('ai-question-input');
+  const sendBtn = document.getElementById('ai-question-send-btn');
+  const userText = (presetPrompt || (inputEl ? inputEl.value : '')).trim();
+  if (!userText) return;
+
+  if (!state.geminiKey) {
+    alert("AI ഉപയോഗിക്കാൻ Gemini API Key ആവശ്യമാണ്. മുകളിലെ Settings-ൽ കീ നൽകുക.");
+    return;
+  }
+
+  session.aiOpenMap = session.aiOpenMap || {};
+  session.aiOpenMap[q.id] = true;
+  session.aiChats = session.aiChats || {};
+  session.aiChats[q.id] = session.aiChats[q.id] || [];
+
+  const historyBefore = session.aiChats[q.id].slice(-6);
+  session.aiChats[q.id].push({ role: 'user', text: userText });
+  if (!presetPrompt && inputEl) inputEl.value = '';
+
+  renderQuestionAiChat();
+
+  const chatEl = document.getElementById('ai-question-chat');
+  if (chatEl) {
+    chatEl.classList.remove('hidden');
+    chatEl.insertAdjacentHTML('beforeend', `
+      <div id="ai-question-loading" class="flex justify-start">
+        <div class="bg-white border border-violet-200 text-violet-700 text-xs px-3.5 py-2 rounded-2xl shadow-sm flex items-center gap-2">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+          <span>AI ചിന്തിക്കുന്നു...</span>
+        </div>
+      </div>`);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+  if (sendBtn) sendBtn.disabled = true;
+
+  const historyContext = historyBefore.length
+    ? "\nPrevious conversation on this question:\n" + historyBefore.map(m => `${m.role === 'user' ? 'Student' : 'AI'}: ${m.text}`).join('\n')
+    : "";
+
+  const prompt = `You are a helpful Kerala PSC Tradesman (Computer Hardware Maintenance) exam tutor.
+Answer the student's question clearly in natural Malayalam (keep standard English technical terms, commands, and acronyms clear so it's easy to study for PSC exams). Keep the answer concise, accurate, and easy to understand.
+
+Current Question Context:
+Subtopic: ${q.subtopic || q.sheetName || 'CHM'}
+Question: ${q.question}
+Option A: ${q.option_a}
+Option B: ${q.option_b}
+Option C: ${q.option_c}
+Option D: ${q.option_d}
+Correct Answer: Option ${q.correct_answer}
+Existing Explanation: ${q.explanation || 'N/A'}
+${historyContext}
+
+Student's Doubt/Request: ${userText}`;
+
+  try {
+    const data = await callGeminiWithAutoModel(state.geminiKey, prompt, "text/plain");
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!reply) throw new Error("Empty response from AI");
+
+    session.aiChats[q.id].push({ role: 'ai', text: reply });
+  } catch (err) {
+    console.error("Per-question AI error:", err);
+    session.aiChats[q.id].push({
+      role: 'ai',
+      text: "ക്ഷമിക്കണം, AI-യിൽ നിന്ന് മറുപടി ലഭിച്ചില്ല. അല്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക. (" + (err.message || "Error") + ")"
+    });
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+    const currentQ = state.activeSession && state.activeSession.questions[state.activeSession.currentIndex];
+    if (currentQ && currentQ.id === q.id) {
+      renderQuestionAiChat();
+    }
   }
 }
 
@@ -1992,7 +2162,7 @@ async function pushLatestBatchToSheetManually() {
 /**
  * Gemini API മോഡൽ ഓട്ടോമാറ്റിക്കായി കണ്ടുപിടിച്ച് കോൾ ചെയ്യുന്നു
  */
-async function callGeminiWithAutoModel(apiKey, promptText) {
+async function callGeminiWithAutoModel(apiKey, promptText, responseMimeType = "application/json") {
   let targetModels = [];
 
   // 1. ലൈവായി ലഭ്യമായ മോഡലുകളുടെ ലിസ്റ്റ് എടുക്കാൻ ശ്രമിക്കുന്നു
@@ -2037,7 +2207,7 @@ async function callGeminiWithAutoModel(apiKey, promptText) {
         contents: [{ parts: [{ text: promptText }] }],
         generationConfig: {
           temperature: 0.35,
-          responseMimeType: "application/json"
+          responseMimeType: responseMimeType
         }
       };
 
