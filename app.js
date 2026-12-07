@@ -17,6 +17,7 @@ let state = {
   examHistory: JSON.parse(localStorage.getItem('chm_exam_history') || '[]'),
   answerHistory: JSON.parse(localStorage.getItem('chm_answer_history') || '{}'),
   practicePrefs: JSON.parse(localStorage.getItem('chm_practice_prefs') || '{"order":"shuffle","unattemptedOnly":false}'),
+  mlTranslations: JSON.parse(localStorage.getItem('chm_ml_translations') || '{}'),
   apiUrl: localStorage.getItem('chm_api_url') || DEFAULT_API_URL,
   geminiKey: localStorage.getItem('chm_gemini_key') || DEFAULT_GEMINI_KEY
 };
@@ -907,7 +908,26 @@ function renderCurrentQuestion() {
 
   document.getElementById('current-q-index').innerText = idx + 1;
   document.getElementById('question-subtopic').innerText = q.subtopic || q.sheetName || 'CHM';
-  document.getElementById('question-text').innerText = q.question;
+
+  // Check if Malayalam translation is active for this question
+  const isTranslated = Boolean(session.translatedMap && session.translatedMap[q.id]);
+  const cachedMl = isTranslated ? state.mlTranslations[q.id] : null;
+  const displayQ = (isTranslated && cachedMl && cachedMl.question) ? cachedMl.question : q.question;
+  document.getElementById('question-text').innerText = displayQ;
+
+  // Update Translate button state
+  const translateBtn = document.getElementById('btn-translate-q');
+  const translateLabel = document.getElementById('btn-translate-label');
+  if (translateBtn && translateLabel) {
+    translateBtn.disabled = false;
+    if (isTranslated && cachedMl) {
+      translateBtn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 border border-emerald-700 transition shadow-sm";
+      translateLabel.innerText = "English";
+    } else {
+      translateBtn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition shadow-sm";
+      translateLabel.innerText = "മലയാളം";
+    }
+  }
 
   // Last Attempt Badge
   const lastBadge = document.getElementById('last-attempt-badge');
@@ -935,10 +955,10 @@ function renderCurrentQuestion() {
   container.innerHTML = '';
 
   const options = [
-    { key: 'A', text: q.option_a },
-    { key: 'B', text: q.option_b },
-    { key: 'C', text: q.option_c },
-    { key: 'D', text: q.option_d }
+    { key: 'A', text: (isTranslated && cachedMl && cachedMl.option_a) ? cachedMl.option_a : q.option_a },
+    { key: 'B', text: (isTranslated && cachedMl && cachedMl.option_b) ? cachedMl.option_b : q.option_b },
+    { key: 'C', text: (isTranslated && cachedMl && cachedMl.option_c) ? cachedMl.option_c : q.option_c },
+    { key: 'D', text: (isTranslated && cachedMl && cachedMl.option_d) ? cachedMl.option_d : q.option_d }
   ];
 
   const userAnswer = session.userAnswers[idx];
@@ -1022,6 +1042,138 @@ function toggleExplanation() {
   } else {
     box.classList.add('hidden');
   }
+}
+
+// Toggle Malayalam Translation for the Current Question
+async function toggleQuestionTranslation() {
+  const session = state.activeSession;
+  if (!session) return;
+  const q = session.questions[session.currentIndex];
+  if (!q) return;
+
+  session.translatedMap = session.translatedMap || {};
+
+  // If already showing Malayalam, switch back to English
+  if (session.translatedMap[q.id]) {
+    session.translatedMap[q.id] = false;
+    renderCurrentQuestion();
+    return;
+  }
+
+  // If already cached in localStorage/memory, show immediately
+  if (state.mlTranslations[q.id]) {
+    session.translatedMap[q.id] = true;
+    renderCurrentQuestion();
+    return;
+  }
+
+  const btn = document.getElementById('btn-translate-q');
+  const label = document.getElementById('btn-translate-label');
+  if (btn) btn.disabled = true;
+  if (label) label.innerText = "Translating...";
+
+  try {
+    const translated = await fetchMalayalamTranslation(q);
+    state.mlTranslations[q.id] = translated;
+    try {
+      localStorage.setItem('chm_ml_translations', JSON.stringify(state.mlTranslations));
+    } catch (storageErr) {
+      console.warn("Could not persist translation cache:", storageErr);
+    }
+
+    // Only activate if still in the same session and question
+    if (state.activeSession === session) {
+      session.translatedMap[q.id] = true;
+      const currentQ = session.questions[session.currentIndex];
+      if (currentQ && currentQ.id === q.id) {
+        renderCurrentQuestion();
+      }
+    }
+  } catch (err) {
+    console.error("Translation failed:", err);
+    if (btn) btn.disabled = false;
+    if (label) label.innerText = "മലയാളം";
+    alert("മലയാളത്തിലേക്ക് മാറ്റാൻ കഴിഞ്ഞില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിക്കുക.\n(" + (err.message || "Translation failed") + ")");
+  }
+}
+
+async function fetchMalayalamTranslation(q) {
+  if (state.geminiKey) {
+    try {
+      return await translateQuestionViaGemini(q);
+    } catch (geminiErr) {
+      console.warn("Gemini translation failed, trying fallback:", geminiErr);
+    }
+  }
+
+  const [questionMl, optAMl, optBMl, optCMl, optDMl] = await Promise.all([
+    translateTextViaGoogleFallback(q.question),
+    translateTextViaGoogleFallback(q.option_a),
+    translateTextViaGoogleFallback(q.option_b),
+    translateTextViaGoogleFallback(q.option_c),
+    translateTextViaGoogleFallback(q.option_d)
+  ]);
+
+  return {
+    question: questionMl,
+    option_a: optAMl,
+    option_b: optBMl,
+    option_c: optCMl,
+    option_d: optDMl
+  };
+}
+
+async function translateQuestionViaGemini(q) {
+  const prompt = `Translate this Kerala PSC Computer Hardware Maintenance MCQ and its 4 options into natural, clear Malayalam.
+Keep technical terms, acronyms, commands, numbers, and symbols (like RAM, CPU, BIOS, OSI, TCP/IP, LED, 8085, HTML tags) accurate and readable (you may keep standard English acronyms as-is or in brackets).
+Return ONLY a valid JSON object with exact keys: "question", "option_a", "option_b", "option_c", "option_d".
+
+Question: ${q.question}
+Option A: ${q.option_a}
+Option B: ${q.option_b}
+Option C: ${q.option_c}
+Option D: ${q.option_d}`;
+
+  const data = await callGeminiWithAutoModel(state.geminiKey, prompt);
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) throw new Error("Empty Gemini response");
+
+  let text = rawText.trim()
+    .replace(/^```json/i, '')
+    .replace(/^```/i, '')
+    .replace(/```$/, '')
+    .trim();
+
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    text = text.substring(firstBrace, lastBrace + 1);
+  }
+
+  const parsed = JSON.parse(text);
+  if (!parsed || !parsed.question) {
+    throw new Error("Invalid translation JSON");
+  }
+
+  return {
+    question: String(parsed.question),
+    option_a: String(parsed.option_a || q.option_a),
+    option_b: String(parsed.option_b || q.option_b),
+    option_c: String(parsed.option_c || q.option_c),
+    option_d: String(parsed.option_d || q.option_d)
+  };
+}
+
+async function translateTextViaGoogleFallback(text) {
+  if (!text) return "";
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ml&dt=t&q=${encodeURIComponent(text)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (!Array.isArray(data) || !Array.isArray(data[0])) {
+    throw new Error("Unexpected translate response");
+  }
+  return data[0].map(part => part[0] || "").join("");
 }
 
 // Select an Option
