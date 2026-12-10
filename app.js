@@ -36,6 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!localStorage.getItem('chm_last_synced') && state.apiUrl) {
     syncWithGoogleSheet(true);
   }
+  // Auto-sync attended questions progress from Google Sheet across devices
+  if (state.apiUrl) {
+    loadProgressFromSheet(true);
+  }
 });
 
 const CURRENT_DATA_VERSION = "2026_11_29_CHM_028_V4";
@@ -4145,11 +4149,11 @@ async function syncAllProgressToSheet() {
   }
 }
 
-async function loadProgressFromSheet() {
-  const statusEl = document.getElementById('history-sync-status');
-  const btn = document.getElementById('btn-pull-progress');
+async function loadProgressFromSheet(isAutoSync = false) {
+  const statusEl = !isAutoSync ? document.getElementById('history-sync-status') : null;
+  const btn = !isAutoSync ? document.getElementById('btn-pull-progress') : null;
   if (!state.apiUrl) {
-    alert("Google Apps Script URL നൽകിയിട്ടില്ല.");
+    if (!isAutoSync) alert("Google Apps Script URL നൽകിയിട്ടില്ല.");
     return;
   }
 
@@ -4170,17 +4174,57 @@ async function loadProgressFromSheet() {
         if (rec.questionId) {
           const existing = state.answerHistory[rec.questionId];
           if (!existing || new Date(rec.timestamp) >= new Date(existing.timestamp || 0)) {
+            if (!existing || existing.selectedOption !== rec.selectedOption || existing.isCorrect !== rec.isCorrect) {
+              restored++;
+            }
             state.answerHistory[rec.questionId] = rec;
-            restored++;
           }
           if (!state.attemptedIds.includes(rec.questionId)) {
             state.attemptedIds.push(rec.questionId);
           }
         }
       });
+
+      // Rebuild stats, moduleStats, and mistakes from answerHistory if new progress was synced
+      if (restored > 0 || Object.keys(state.answerHistory).length > (state.stats.attempted || 0)) {
+        const qMap = new Map(state.questions.map(q => [q.id, q]));
+        const newStats = { attempted: 0, correct: 0, wrong: 0 };
+        const newModStats = {};
+        const mistakeSet = new Set(state.mistakes || []);
+
+        Object.values(state.answerHistory).forEach(rec => {
+          newStats.attempted++;
+          if (rec.isCorrect) {
+            newStats.correct++;
+          } else {
+            newStats.wrong++;
+            if (rec.questionId) mistakeSet.add(rec.questionId);
+          }
+          const qObj = qMap.get(rec.questionId);
+          const modName = rec.sheetName || (qObj && qObj.sheetName) || '';
+          if (modName) {
+            if (!newModStats[modName]) newModStats[modName] = { attempted: 0, correct: 0 };
+            newModStats[modName].attempted++;
+            if (rec.isCorrect) newModStats[modName].correct++;
+          }
+        });
+
+        state.stats = newStats;
+        state.moduleStats = newModStats;
+        state.mistakes = Array.from(mistakeSet);
+        localStorage.setItem('chm_stats', JSON.stringify(state.stats));
+        localStorage.setItem('chm_module_stats', JSON.stringify(state.moduleStats));
+        localStorage.setItem('chm_mistakes', JSON.stringify(state.mistakes));
+      }
+
       localStorage.setItem('chm_answer_history', JSON.stringify(state.answerHistory));
       localStorage.setItem('chm_attempted_ids', JSON.stringify(state.attemptedIds));
-      openAnswerHistoryView();
+
+      renderDashboard();
+      updateMistakeBadge();
+      if (!isAutoSync) {
+        openAnswerHistoryView();
+      }
 
       if (statusEl) {
         statusEl.className = "p-3 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-800 block";
@@ -4190,7 +4234,9 @@ async function loadProgressFromSheet() {
       throw new Error(data.message || "Could not read progress from sheet");
     }
   } catch (err) {
-    if (statusEl) {
+    if (isAutoSync) {
+      console.warn("Auto-sync progress skipped:", err);
+    } else if (statusEl) {
       statusEl.className = "p-3 rounded-xl text-xs font-medium bg-rose-50 text-rose-800 block";
       statusEl.innerText = `Error: ${err.message}. Apps Script പുതിയ കോഡ് അപ്‌ഡേറ്റ് ചെയ്ത് Deploy ചെയ്തിട്ടുണ്ടെന്ന് ഉറപ്പുവരുത്തുക.`;
     }
