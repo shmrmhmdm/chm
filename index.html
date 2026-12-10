@@ -298,6 +298,13 @@
         <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
           <div id="overall-progress-bar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
         </div>
+        <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
+          <span class="text-[11px] text-slate-500 font-medium">ഇതുവരെ അറ്റൻഡ് ചെയ്യാത്ത ബാക്കി ചോദ്യങ്ങൾ മാത്രമായി പരിശീലിക്കാം:</span>
+          <button id="btn-practice-remaining" onclick="startRemainingAllPractice()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-play"></i>
+            <span>ബാക്കിയുള്ളവ മാത്രം പ്രാക്ടീസ് ചെയ്യുക (<span id="btn-remaining-count">0</span>)</span>
+          </button>
+        </div>
       </div>
 
       <!-- Quick Stats Card -->

@@ -226,6 +226,15 @@ function renderDashboard() {
   if (ovPct) ovPct.innerText = `${completionPct}%`;
   if (ovBar) ovBar.style.width = `${completionPct}%`;
 
+  const remBtn = document.getElementById('btn-practice-remaining');
+  const remBtnCount = document.getElementById('btn-remaining-count');
+  if (remBtnCount) remBtnCount.innerText = `${remainingCount}`;
+  if (remBtn) {
+    remBtn.disabled = remainingCount === 0;
+    remBtn.classList.toggle('opacity-50', remainingCount === 0);
+    remBtn.classList.toggle('cursor-not-allowed', remainingCount === 0);
+  }
+
   // Update Previous Paper Progress Badges
   const updatePaperProg = (elId, sheetName) => {
     const el = document.getElementById(elId);
@@ -473,6 +482,38 @@ function startModulePractice(moduleId) {
     mode: 'practice',
     title: modDef ? modDef.name : moduleId,
     questions: questions,
+    currentIndex: 0,
+    userAnswers: {},
+    isSubmitted: false
+  };
+
+  initQuizUI();
+}
+
+// Start Practice Mode for ONLY Remaining (Unattempted) Questions Across All Modules & Papers
+function startRemainingAllPractice() {
+  const completedSet = new Set([
+    ...(state.attemptedIds || []),
+    ...Object.keys(state.answerHistory || {})
+  ]);
+
+  let remaining = state.questions.filter(q => !completedSet.has(q.id));
+  if (remaining.length === 0) {
+    alert("അഭിനന്ദനങ്ങൾ! ആപ്പിലെ മുഴുവൻ ചോദ്യങ്ങളും നിങ്ങൾ ഇതിനകം അറ്റൻഡ് ചെയ്തു കഴിഞ്ഞു!");
+    return;
+  }
+
+  // Respect Shuffle vs Sequential order preference
+  if (!state.practicePrefs || state.practicePrefs.order !== 'sequential') {
+    remaining = [...remaining].sort(() => Math.random() - 0.5);
+  } else {
+    remaining = [...remaining];
+  }
+
+  state.activeSession = {
+    mode: 'practice',
+    title: `Remaining Questions (${remaining.length})`,
+    questions: remaining,
     currentIndex: 0,
     userAnswers: {},
     isSubmitted: false
