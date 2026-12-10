@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-const CURRENT_DATA_VERSION = "2026_11_29_CHM_028_V4";
+const CURRENT_DATA_VERSION = "2026_12_10_STMT_MODEL_V1";
 
 function getAllBuiltinQuestions() {
   const list = (typeof SAMPLE_QUESTIONS !== 'undefined' && Array.isArray(SAMPLE_QUESTIONS)) ? [...SAMPLE_QUESTIONS] : [];
@@ -91,6 +91,16 @@ function getAllBuiltinQuestions() {
   // Merge Syllabus Gap Extra Questions
   if (typeof SYLLABUS_EXTRA_QUESTIONS !== 'undefined' && Array.isArray(SYLLABUS_EXTRA_QUESTIONS)) {
     SYLLABUS_EXTRA_QUESTIONS.forEach(q => {
+      if (!existingIds.has(q.id)) {
+        list.push(q);
+        existingIds.add(q.id);
+      }
+    });
+  }
+
+  // Merge Statement-Pattern Model Exam Questions
+  if (typeof PSC_STATEMENT_MODEL_QUESTIONS !== 'undefined' && Array.isArray(PSC_STATEMENT_MODEL_QUESTIONS)) {
+    PSC_STATEMENT_MODEL_QUESTIONS.forEach(q => {
       if (!existingIds.has(q.id)) {
         list.push(q);
         existingIds.add(q.id);
@@ -243,6 +253,7 @@ function renderDashboard() {
     const done = qs.filter(q => completedSet.has(q.id)).length;
     el.innerText = `${done}/${qs.length} Done`;
   };
+  updatePaperProg('prog-paper-stmt', 'PSC_STATEMENT_MODEL_1');
   updatePaperProg('prog-paper-028', 'PSC_CHM_028_2024');
   updatePaperProg('prog-paper-170', 'PSC_Tradesman_170_2014');
   updatePaperProg('prog-paper-191', 'PSC_Tradesman_191_2015');
@@ -590,6 +601,55 @@ function startFullMockExam() {
     currentIndex: 0,
     userAnswers: {},
     timeRemaining: 75 * 60, // 75 minutes in seconds
+    timerInterval: null,
+    isSubmitted: false
+  };
+
+  initQuizUI();
+  startExamTimer();
+}
+
+// Start Statement-Pattern Syllabus Model Exam - Practice Mode (100 Qs)
+function startStatementModelPractice() {
+  const questions = (typeof PSC_STATEMENT_MODEL_QUESTIONS !== 'undefined' && PSC_STATEMENT_MODEL_QUESTIONS.length > 0)
+    ? PSC_STATEMENT_MODEL_QUESTIONS
+    : state.questions.filter(q => q.sheetName === "PSC_STATEMENT_MODEL_1");
+
+  if (!questions || questions.length === 0) {
+    alert("Statement-Pattern Model Exam questions not found! Please refresh the page.");
+    return;
+  }
+
+  state.activeSession = {
+    mode: 'practice',
+    title: 'Statement-Pattern Model Exam (028/2024 Pattern) - Practice',
+    questions: [...questions],
+    currentIndex: 0,
+    userAnswers: {},
+    isSubmitted: false
+  };
+
+  initQuizUI();
+}
+
+// Start Statement-Pattern Syllabus Model Exam - Timed Exam Mode (100 Qs, 75 Mins, -0.33 mark)
+function startStatementModelExam() {
+  const questions = (typeof PSC_STATEMENT_MODEL_QUESTIONS !== 'undefined' && PSC_STATEMENT_MODEL_QUESTIONS.length > 0)
+    ? PSC_STATEMENT_MODEL_QUESTIONS
+    : state.questions.filter(q => q.sheetName === "PSC_STATEMENT_MODEL_1");
+
+  if (!questions || questions.length === 0) {
+    alert("Statement-Pattern Model Exam questions not found! Please refresh the page.");
+    return;
+  }
+
+  state.activeSession = {
+    mode: 'exam',
+    title: 'Statement-Pattern Model Exam (100 Marks • -0.33)',
+    questions: [...questions],
+    currentIndex: 0,
+    userAnswers: {},
+    timeRemaining: 75 * 60,
     timerInterval: null,
     isSubmitted: false
   };

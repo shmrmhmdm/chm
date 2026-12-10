@@ -409,10 +409,39 @@
             </h3>
             <p class="text-xs text-slate-500">യഥാർത്ഥ പി.എസ്.സി പരീക്ഷാ ചോദ്യപേപ്പറുകൾ (383 Verified Questions)</p>
           </div>
-          <span class="text-xs bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full font-bold">4 Papers</span>
+          <span class="text-xs bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full font-bold">5 Papers</span>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Featured Model Paper: Statement-Pattern Syllabus Mock Exam (028/2024 Pattern) -->
+          <div class="bento-card md:col-span-2 bg-gradient-to-br from-rose-50 via-white to-amber-50/70 rounded-3xl p-5 sm:p-6 border border-rose-200 border-t-4 border-t-rose-600 flex flex-col justify-between gap-4">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <span class="bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-black px-2.5 py-0.5 rounded-full">
+                  ✨ NEW • Statement-Pattern Model Exam (028/2024 Pattern)
+                </span>
+                <span id="prog-paper-stmt" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">0/100 Done</span>
+              </div>
+              <h4 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
+                Syllabus Full Model Exam — Statement & Match Pattern (100 Marks)
+              </h4>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                028/2024 പരീക്ഷാ മാതൃകയിൽ (Statement I/II, Match the Following, Assertion & Direct MCQs) ഗൂഗിൾ ഷീറ്റിലെ എല്ലാ 10 സിലബസ് മൊഡ്യൂളുകളും (M1:12, M2:8, M3–M10:10 വീതം) കവർ ചെയ്യുന്ന 100 ചോദ്യങ്ങളുടെ മോഡൽ പരീക്ഷ.
+              </p>
+              <div class="inline-flex items-center gap-1.5 bg-white/80 border border-rose-200 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-rose-700">
+                <i class="fa-solid fa-layer-group"></i> All 10 Modules • 65% Statement/Match + 35% Direct MCQs • Malayalam Explanations
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-rose-100">
+              <button onclick="startStatementModelPractice()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5 shadow-sm">
+                <i class="fa-solid fa-book-open-reader"></i> Practice (100 Qs)
+              </button>
+              <button onclick="startStatementModelExam()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-3 py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5 shadow-sm">
+                <i class="fa-solid fa-stopwatch"></i> Exam (75m • -0.33)
+              </button>
+            </div>
+          </div>
+
           <!-- Paper 0: Workshop Instr / Demonstrator CH&M 028/2024 (Latest 2024) -->
           <div class="bento-card bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 border-t-4 border-t-purple-600 flex flex-col justify-between gap-4">
             <div class="space-y-2.5">
@@ -1210,7 +1239,8 @@
   <script src="psc_chm_028_2024.js"></script>
   <script src="syllabus_extra_questions.js"></script>
   <script src="cheatsheet_data.js"></script>
-  <script src="app.js?v=20261210_v19"></script>
+  <script src="psc_statement_model_exam.js"></script>
+  <script src="app.js?v=20261210_v20"></script>
 </body>
 </html>
 
