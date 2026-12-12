@@ -169,11 +169,34 @@ function doGet(e) {
         total: progress.length,
         progress: progress
       };
+    } else if (params.action === "getAiChats") {
+      const aiSheet = ss.getSheetByName("AI_Doubts");
+      const chats = {};
+      if (aiSheet && aiSheet.getLastRow() > 1) {
+        const rows = aiSheet.getDataRange().getValues();
+        for (let i = 1; i < rows.length; i++) {
+          const qId = String(rows[i][1] || "").trim();
+          const rawJson = String(rows[i][2] || "").trim();
+          if (qId && rawJson) {
+            try {
+              const parsed = JSON.parse(rawJson);
+              if (Array.isArray(parsed)) {
+                chats[qId] = parsed;
+              }
+            } catch (e) {}
+          }
+        }
+      }
+      result = {
+        status: "success",
+        total: Object.keys(chats).length,
+        chats: chats
+      };
     } else if (!moduleName || moduleName.toLowerCase() === "all") {
       let allQuestions = [];
       sheets.forEach(sheet => {
         const sName = sheet.getName();
-        if (sName === "User_Progress" || sName === "Reference_Notes") return;
+        if (sName === "User_Progress" || sName === "Reference_Notes" || sName === "AI_Doubts") return;
         const qList = getQuestionsFromSheet(sheet);
         allQuestions = allQuestions.concat(qList);
       });
@@ -253,6 +276,41 @@ function doPost(e) {
         status: "success",
         message: `${savedCount} answer records saved to User_Progress sheet!`,
         saved: savedCount
+      });
+    }
+
+    // ഓരോ ചോദ്യത്തിനും ചോദിച്ച AI സംശയങ്ങൾ AI_Doubts ഷീറ്റിലേക്ക് സേവ് ചെയ്യാൻ
+    if (data.action === "saveAiChat" && data.questionId && Array.isArray(data.chat)) {
+      let aiSheet = ss.getSheetByName("AI_Doubts");
+      if (!aiSheet) {
+        aiSheet = ss.insertSheet("AI_Doubts");
+        aiSheet.appendRow(["timestamp", "questionId", "chatJson"]);
+        const hRange = aiSheet.getRange(1, 1, 1, 3);
+        hRange.setBackground("#4c1d95");
+        hRange.setFontColor("#ffffff");
+        hRange.setFontWeight("bold");
+        aiSheet.setFrozenRows(1);
+      }
+
+      const qId = String(data.questionId);
+      const ts = data.timestamp || new Date().toISOString();
+      const chatStr = JSON.stringify(data.chat);
+      const rows = aiSheet.getDataRange().getValues();
+      let updated = false;
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][1]) === qId) {
+          aiSheet.getRange(i + 1, 1, 1, 3).setValues([[ts, qId, chatStr]]);
+          updated = true;
+          break;
+        }
+      }
+      if (!updated) {
+        aiSheet.appendRow([ts, qId, chatStr]);
+      }
+
+      return createJsonResponse({
+        status: "success",
+        message: `AI chat saved for ${qId}`
       });
     }
     

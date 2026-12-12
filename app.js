@@ -18,6 +18,7 @@ let state = {
   answerHistory: JSON.parse(localStorage.getItem('chm_answer_history') || '{}'),
   practicePrefs: JSON.parse(localStorage.getItem('chm_practice_prefs') || '{"order":"shuffle","unattemptedOnly":false}'),
   mlTranslations: JSON.parse(localStorage.getItem('chm_ml_translations') || '{}'),
+  aiChats: JSON.parse(localStorage.getItem('chm_ai_chats') || '{}'),
   apiUrl: localStorage.getItem('chm_api_url') || DEFAULT_API_URL,
   geminiKey: localStorage.getItem('chm_gemini_key') || DEFAULT_GEMINI_KEY
 };
@@ -36,9 +37,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!localStorage.getItem('chm_last_synced') && state.apiUrl) {
     syncWithGoogleSheet(true);
   }
-  // Auto-sync attended questions progress from Google Sheet across devices
+  // Auto-sync attended questions progress & saved AI doubts from Google Sheet across devices
   if (state.apiUrl) {
     loadProgressFromSheet(true);
+    loadAiChatsFromSheet(true);
   }
 });
 
@@ -1118,11 +1120,20 @@ function renderCurrentQuestion() {
   // Quick Action Button (Practice mode show explanation & Ask AI toggle)
   const quickActions = document.getElementById('practice-quick-actions');
   const aiTutorBox = document.getElementById('ai-question-tutor');
+  const aiToggleBtn = document.getElementById('btn-toggle-ai');
   if (quickActions) {
     if (session.mode === 'practice' || session.isSubmitted) {
       quickActions.classList.remove('hidden');
+      const savedChat = state.aiChats[q.id] || [];
+      if (aiToggleBtn) {
+        const qaCount = Math.ceil(savedChat.length / 2);
+        aiToggleBtn.innerHTML = savedChat.length > 0
+          ? `<i class="fa-solid fa-robot text-violet-600 text-sm"></i><span>🤖 AI Notes (${qaCount})</span>`
+          : `<i class="fa-solid fa-robot text-violet-600 text-sm"></i><span>🤖 AI-യോട് ചോദിക്കുക (Ask AI)</span>`;
+      }
       if (aiTutorBox) {
-        const isAiOpen = Boolean(session.aiOpenMap && session.aiOpenMap[q.id]);
+        const explicitState = session.aiOpenMap && session.aiOpenMap[q.id];
+        const isAiOpen = explicitState === true || (explicitState !== false && savedChat.length > 0);
         if (isAiOpen) {
           aiTutorBox.classList.remove('hidden');
           renderQuestionAiChat();
@@ -1206,7 +1217,7 @@ function renderQuestionAiChat() {
   const chatEl = document.getElementById('ai-question-chat');
   if (!q || !chatEl) return;
 
-  const history = (session.aiChats && session.aiChats[q.id]) ? session.aiChats[q.id] : [];
+  const history = (state.aiChats && state.aiChats[q.id]) ? state.aiChats[q.id] : [];
   if (history.length === 0) {
     chatEl.classList.add('hidden');
     chatEl.innerHTML = '';
@@ -1255,11 +1266,11 @@ async function askQuestionAi(presetPrompt) {
 
   session.aiOpenMap = session.aiOpenMap || {};
   session.aiOpenMap[q.id] = true;
-  session.aiChats = session.aiChats || {};
-  session.aiChats[q.id] = session.aiChats[q.id] || [];
+  state.aiChats = state.aiChats || {};
+  state.aiChats[q.id] = state.aiChats[q.id] || [];
 
-  const historyBefore = session.aiChats[q.id].slice(-6);
-  session.aiChats[q.id].push({ role: 'user', text: userText });
+  const historyBefore = state.aiChats[q.id].slice(-6);
+  state.aiChats[q.id].push({ role: 'user', text: userText });
   if (!presetPrompt && inputEl) inputEl.value = '';
 
   renderQuestionAiChat();
@@ -1303,19 +1314,83 @@ Student's Doubt/Request: ${userText}`;
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     if (!reply) throw new Error("Empty response from AI");
 
-    session.aiChats[q.id].push({ role: 'ai', text: reply });
+    state.aiChats[q.id].push({ role: 'ai', text: reply });
+    try {
+      localStorage.setItem('chm_ai_chats', JSON.stringify(state.aiChats));
+    } catch (storageErr) {
+      console.warn("Could not persist AI chat locally:", storageErr);
+    }
+    postAiChatToSheet(q.id, state.aiChats[q.id]);
   } catch (err) {
     console.error("Per-question AI error:", err);
-    session.aiChats[q.id].push({
-      role: 'ai',
-      text: "ക്ഷമിക്കണം, AI-യിൽ നിന്ന് മറുപടി ലഭിച്ചില്ല. അല്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക. (" + (err.message || "Error") + ")"
-    });
+    state.aiChats[q.id].pop(); // Remove unanswered user prompt on failure
+    if (chatEl) {
+      const loadingEl = document.getElementById('ai-question-loading');
+      if (loadingEl) loadingEl.remove();
+      chatEl.insertAdjacentHTML('beforeend', `
+        <div class="flex justify-start">
+          <div class="bg-rose-50 border border-rose-200 text-rose-800 text-xs px-3.5 py-2 rounded-2xl shadow-sm">
+            ക്ഷമിക്കണം, AI-യിൽ നിന്ന് മറുപടി ലഭിച്ചില്ല. അല്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക. (${escapeHtmlText(err.message || "Error")})
+          </div>
+        </div>`);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+    if (sendBtn) sendBtn.disabled = false;
+    return;
   } finally {
     if (sendBtn) sendBtn.disabled = false;
     const currentQ = state.activeSession && state.activeSession.questions[state.activeSession.currentIndex];
     if (currentQ && currentQ.id === q.id) {
       renderQuestionAiChat();
     }
+  }
+}
+
+function postAiChatToSheet(questionId, chatArr) {
+  if (!state.apiUrl || !questionId || !Array.isArray(chatArr) || chatArr.length === 0) return;
+  try {
+    fetch(state.apiUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'saveAiChat',
+        questionId: questionId,
+        timestamp: new Date().toISOString(),
+        chat: chatArr
+      })
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+async function loadAiChatsFromSheet(isAutoSync = false) {
+  if (!state.apiUrl) return;
+  try {
+    const fetchUrl = state.apiUrl.includes('?') ? `${state.apiUrl}&action=getAiChats` : `${state.apiUrl}?action=getAiChats`;
+    const res = await fetch(fetchUrl);
+    const data = await res.json();
+    if (data && data.status === "success" && data.chats && typeof data.chats === 'object') {
+      let updated = false;
+      Object.entries(data.chats).forEach(([qId, cloudChat]) => {
+        if (Array.isArray(cloudChat) && cloudChat.length > 0) {
+          const localChat = state.aiChats[qId] || [];
+          if (cloudChat.length > localChat.length) {
+            state.aiChats[qId] = cloudChat;
+            updated = true;
+          }
+        }
+      });
+      if (updated) {
+        try {
+          localStorage.setItem('chm_ai_chats', JSON.stringify(state.aiChats));
+        } catch (e) {}
+        if (state.activeSession) {
+          renderCurrentQuestion();
+        }
+      }
+    }
+  } catch (err) {
+    if (!isAutoSync) console.warn("Failed to load AI chats from sheet:", err);
   }
 }
 
