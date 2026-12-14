@@ -399,6 +399,41 @@
         </div>
       </div>
 
+      <!-- 🔥 Repeated (170/2014, 191/2015) & Most-Expected High-Probability Questions Section -->
+      <div class="bento-card bg-gradient-to-br from-amber-50 via-white to-orange-50/70 rounded-3xl p-5 sm:p-6 border border-amber-200 border-t-4 border-t-amber-500 space-y-4">
+        <div class="flex items-start justify-between flex-wrap gap-2">
+          <div class="space-y-1">
+            <div class="flex items-center flex-wrap gap-2">
+              <span class="bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-black px-2.5 py-0.5 rounded-full">
+                🔥 High-Yield Section • 170/2014, 191/2015 &amp; AI Match
+              </span>
+              <span id="prog-paper-hprob" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">0/60 Done</span>
+            </div>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
+              Repeated &amp; Most-Expected Questions (സാധ്യതാ ചോദ്യങ്ങൾ)
+            </h3>
+            <p class="text-xs text-slate-600 leading-relaxed max-w-3xl">
+              ഇതേ തസ്തികയിലെ മുൻ പരീക്ഷകളായ <strong>170/2014</strong>, <strong>191/2015</strong> എന്നിവയിലും AI/മൊഡ്യൂൾ ചോദ്യങ്ങളിലും ആവർത്തിച്ചു വന്നവയും, വരാൻ ഏറ്റവും സാധ്യതയുള്ളതുമായ <strong>60 പ്രധാന ചോദ്യങ്ങൾ</strong>. കൂടാതെ നിങ്ങളുടെ AI/Google Sheet ചോദ്യങ്ങളിൽ 170/191-മായി സാമ്യമുള്ളവയും വേർതിരിച്ചെടുക്കാം.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-amber-100">
+          <button onclick="startHighProbabilityPractice()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3.5 py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-fire"></i>
+            <span>Practice Repeated + Expected (60)</span>
+          </button>
+          <button onclick="startHighProbabilityExam()" class="bg-slate-900 hover:bg-slate-800 text-amber-300 font-black px-3.5 py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-stopwatch"></i>
+            <span>Mock Exam (45m • -0.33)</span>
+          </button>
+          <button onclick="startSimilarAiAndPrevPractice()" class="bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 font-bold px-3.5 py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-magnifying-glass-chart text-amber-600"></i>
+            <span>Similar in My AI + 170/191</span>
+          </button>
+        </div>
+      </div>
+
       <!-- PSC Previous Exams Section (Modern 3-Column Bento Grid) -->
       <div class="space-y-4">
         <div class="flex items-center justify-between">
@@ -1240,7 +1275,8 @@
   <script src="syllabus_extra_questions.js"></script>
   <script src="cheatsheet_data.js"></script>
   <script src="psc_statement_model_exam.js"></script>
-  <script src="app.js?v=20261212_v21"></script>
+  <script src="psc_high_probability.js"></script>
+  <script src="app.js?v=20261214_v22"></script>
 </body>
 </html>
 

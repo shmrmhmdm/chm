@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-const CURRENT_DATA_VERSION = "2026_12_10_STMT_MODEL_V1";
+const CURRENT_DATA_VERSION = "2026_12_14_HIGH_PROB_V1";
 
 function getAllBuiltinQuestions() {
   const list = (typeof SAMPLE_QUESTIONS !== 'undefined' && Array.isArray(SAMPLE_QUESTIONS)) ? [...SAMPLE_QUESTIONS] : [];
@@ -103,6 +103,16 @@ function getAllBuiltinQuestions() {
   // Merge Statement-Pattern Model Exam Questions
   if (typeof PSC_STATEMENT_MODEL_QUESTIONS !== 'undefined' && Array.isArray(PSC_STATEMENT_MODEL_QUESTIONS)) {
     PSC_STATEMENT_MODEL_QUESTIONS.forEach(q => {
+      if (!existingIds.has(q.id)) {
+        list.push(q);
+        existingIds.add(q.id);
+      }
+    });
+  }
+
+  // Merge High-Probability & Repeated Questions
+  if (typeof PSC_HIGH_PROB_QUESTIONS !== 'undefined' && Array.isArray(PSC_HIGH_PROB_QUESTIONS)) {
+    PSC_HIGH_PROB_QUESTIONS.forEach(q => {
       if (!existingIds.has(q.id)) {
         list.push(q);
         existingIds.add(q.id);
@@ -255,6 +265,7 @@ function renderDashboard() {
     const done = qs.filter(q => completedSet.has(q.id)).length;
     el.innerText = `${done}/${qs.length} Done`;
   };
+  updatePaperProg('prog-paper-hprob', 'PSC_HIGH_PROBABILITY');
   updatePaperProg('prog-paper-stmt', 'PSC_STATEMENT_MODEL_1');
   updatePaperProg('prog-paper-028', 'PSC_CHM_028_2024');
   updatePaperProg('prog-paper-170', 'PSC_Tradesman_170_2014');
@@ -658,6 +669,116 @@ function startStatementModelExam() {
 
   initQuizUI();
   startExamTimer();
+}
+
+// Start High-Probability & Repeated Questions Practice (60 Qs)
+function startHighProbabilityPractice() {
+  const questions = (typeof PSC_HIGH_PROB_QUESTIONS !== 'undefined' && PSC_HIGH_PROB_QUESTIONS.length > 0)
+    ? PSC_HIGH_PROB_QUESTIONS
+    : state.questions.filter(q => q.sheetName === "PSC_HIGH_PROBABILITY");
+
+  if (!questions || questions.length === 0) {
+    alert("High-Probability questions not found! Please refresh the page.");
+    return;
+  }
+
+  state.activeSession = {
+    mode: 'practice',
+    title: 'Repeated (170/191) & Most-Expected Questions',
+    questions: [...questions],
+    currentIndex: 0,
+    userAnswers: {},
+    isSubmitted: false
+  };
+
+  initQuizUI();
+}
+
+// Start High-Probability & Repeated Questions Mock Exam (60 Qs, 45 Mins, -0.33 mark)
+function startHighProbabilityExam() {
+  const questions = (typeof PSC_HIGH_PROB_QUESTIONS !== 'undefined' && PSC_HIGH_PROB_QUESTIONS.length > 0)
+    ? PSC_HIGH_PROB_QUESTIONS
+    : state.questions.filter(q => q.sheetName === "PSC_HIGH_PROBABILITY");
+
+  if (!questions || questions.length === 0) {
+    alert("High-Probability questions not found! Please refresh the page.");
+    return;
+  }
+
+  state.activeSession = {
+    mode: 'exam',
+    title: 'High-Yield Expected Mock Exam (60 Qs • -0.33)',
+    questions: [...questions],
+    currentIndex: 0,
+    userAnswers: {},
+    timeRemaining: 45 * 60,
+    timerInterval: null,
+    isSubmitted: false
+  };
+
+  initQuizUI();
+  startExamTimer();
+}
+
+// Dynamically find questions from AI/Modules that match 170/2014 & 191/2015 core concepts
+function startSimilarAiAndPrevPractice() {
+  const highYieldKeywords = [
+    'bios', 'cmos', 'ram', 'dram', 'sram', 'rom', 'eeprom', 'cache', 'smps',
+    'usb', 'vga', 'hdmi', 'osi', 'tcp', 'udp', 'dns', 'dhcp', 'subnet', 'mac',
+    'scr', 'triac', 'diac', 'zener', 'logic gate', 'nand', 'nor', 'mbr', 'gpt',
+    'linux', 'chmod', 'laser', 'fuser', 'dot matrix', 'cia', 'ips', 'ids', 'raid',
+    'nvme', 'trim', 'sfc', 'resistor', 'binary', 'pcie', 'star topology', 'ping'
+  ];
+
+  const prev170_191 = state.questions.filter(q =>
+    q.sheetName === 'PSC_Tradesman_170_2014' || q.sheetName === 'PSC_Tradesman_191_2015'
+  );
+  const aiAndMod = state.questions.filter(q =>
+    q.sheetName && q.sheetName.startsWith('Module_')
+  );
+
+  const prevText = prev170_191.map(q => `${q.question} ${q.subtopic || ''}`.toLowerCase());
+  const activeKeywords = highYieldKeywords.filter(k => prevText.some(t => t.includes(k)));
+
+  const matched = [];
+  const seenIds = new Set();
+
+  // 1. Add matching Module/AI-generated questions
+  aiAndMod.forEach(q => {
+    const txt = `${q.question} ${q.subtopic || ''}`.toLowerCase();
+    if (activeKeywords.some(k => txt.includes(k))) {
+      matched.push(q);
+      seenIds.add(q.id);
+    }
+  });
+
+  // 2. Add matching 170/2014 & 191/2015 questions on those same overlapping concepts
+  const modText = aiAndMod.map(q => `${q.question} ${q.subtopic || ''}`.toLowerCase());
+  const overlappingKeywords = activeKeywords.filter(k => modText.some(t => t.includes(k)));
+  prev170_191.forEach(q => {
+    if (seenIds.has(q.id)) return;
+    const txt = `${q.question} ${q.subtopic || ''}`.toLowerCase();
+    if (overlappingKeywords.some(k => txt.includes(k))) {
+      matched.push(q);
+      seenIds.add(q.id);
+    }
+  });
+
+  if (matched.length === 0) {
+    alert("സമാനമായ ചോദ്യങ്ങൾ കണ്ടെത്താനായില്ല.");
+    return;
+  }
+
+  state.activeSession = {
+    mode: 'practice',
+    title: `Similar in My AI + 170/2014 & 191/2015 (${matched.length} Qs)`,
+    questions: matched,
+    currentIndex: 0,
+    userAnswers: {},
+    isSubmitted: false
+  };
+
+  initQuizUI();
 }
 
 // Start CH&M 028/2024 Practice Mode (100 Qs, 100% Technical)
