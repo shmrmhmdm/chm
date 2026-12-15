@@ -212,6 +212,26 @@ function loadQuestions() {
         });
       }
 
+      if (typeof PSC_STATEMENT_MODEL_QUESTIONS !== 'undefined' && Array.isArray(PSC_STATEMENT_MODEL_QUESTIONS)) {
+        PSC_STATEMENT_MODEL_QUESTIONS.forEach(q => {
+          if (!existingIds.has(q.id)) {
+            state.questions.push(q);
+            existingIds.add(q.id);
+            addedNew = true;
+          }
+        });
+      }
+
+      if (typeof PSC_HIGH_PROB_QUESTIONS !== 'undefined' && Array.isArray(PSC_HIGH_PROB_QUESTIONS)) {
+        PSC_HIGH_PROB_QUESTIONS.forEach(q => {
+          if (!existingIds.has(q.id)) {
+            state.questions.push(q);
+            existingIds.add(q.id);
+            addedNew = true;
+          }
+        });
+      }
+
       if (addedNew) {
         localStorage.setItem('chm_cached_questions', JSON.stringify(state.questions));
       }
@@ -281,17 +301,25 @@ function renderDashboard() {
     remBtn.classList.toggle('cursor-not-allowed', remainingCount === 0);
   }
 
+  const allCompletedSet = new Set([
+    ...(state.attemptedIds || []),
+    ...Object.keys(state.answerHistory || {})
+  ]);
+
   // Update Previous Paper Progress Badges
   const updatePaperProg = (elId, sheetName) => {
     const el = document.getElementById(elId);
     if (!el) return;
     const qs = state.questions.filter(q => q.sheetName === sheetName);
-    const done = qs.filter(q => completedSet.has(q.id)).length;
+    const done = qs.filter(q => allCompletedSet.has(q.id)).length;
     el.innerText = `${done}/${qs.length} Done`;
   };
   updatePaperProg('prog-paper-hprob', 'PSC_HIGH_PROBABILITY');
-  const hprobQs = state.questions.filter(q => q.sheetName === 'PSC_HIGH_PROBABILITY');
-  const hprobDone = hprobQs.filter(q => completedSet.has(q.id)).length;
+  let hprobQs = state.questions.filter(q => q.sheetName === 'PSC_HIGH_PROBABILITY');
+  if (hprobQs.length === 0 && typeof PSC_HIGH_PROB_QUESTIONS !== 'undefined') {
+    hprobQs = PSC_HIGH_PROB_QUESTIONS;
+  }
+  const hprobDone = hprobQs.filter(q => allCompletedSet.has(q.id)).length;
   const hprobRem = Math.max(0, hprobQs.length - hprobDone);
   const hprobPct = hprobQs.length > 0 ? Math.round((hprobDone / hprobQs.length) * 100) : 0;
   const hprobAttEl = document.getElementById('hprob-attended-text');
@@ -1979,6 +2007,7 @@ function submitExam() {
   localStorage.setItem('chm_exam_history', JSON.stringify(state.examHistory));
 
   saveUserData();
+  renderDashboard();
 
   // Show Results
   document.getElementById('final-score').innerText = score.toFixed(2);
@@ -2252,6 +2281,18 @@ async function syncWithGoogleSheet(isAutoSync = false) {
       if (typeof SYLLABUS_EXTRA_QUESTIONS !== 'undefined') {
         const syncedIds = new Set(merged.map(q => q.id));
         SYLLABUS_EXTRA_QUESTIONS.forEach(q => {
+          if (!syncedIds.has(q.id)) merged.push(q);
+        });
+      }
+      if (typeof PSC_STATEMENT_MODEL_QUESTIONS !== 'undefined') {
+        const syncedIds = new Set(merged.map(q => q.id));
+        PSC_STATEMENT_MODEL_QUESTIONS.forEach(q => {
+          if (!syncedIds.has(q.id)) merged.push(q);
+        });
+      }
+      if (typeof PSC_HIGH_PROB_QUESTIONS !== 'undefined') {
+        const syncedIds = new Set(merged.map(q => q.id));
+        PSC_HIGH_PROB_QUESTIONS.forEach(q => {
           if (!syncedIds.has(q.id)) merged.push(q);
         });
       }
