@@ -1,5 +1,5 @@
 // Kerala PSC Tradesman CHM - Service Worker for PWA & Offline Support
-const CACHE_NAME = 'chm-psc-prep-v23';
+const CACHE_NAME = 'chm-psc-prep-v24';
 
 const STATIC_ASSETS = [
   './',

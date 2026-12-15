@@ -9,6 +9,7 @@ let state = {
   activeSession: null,
   mistakes: JSON.parse(localStorage.getItem('chm_mistakes') || '[]'),
   bookmarks: JSON.parse(localStorage.getItem('chm_bookmarks') || '[]'),
+  bookmarkSyncMap: JSON.parse(localStorage.getItem('chm_bookmark_sync_map') || '{}'),
   stats: JSON.parse(localStorage.getItem('chm_stats') || '{"attempted": 0, "correct": 0, "wrong": 0}'),
   moduleStats: JSON.parse(localStorage.getItem('chm_module_stats') || '{}'),
   attemptedIds: JSON.parse(localStorage.getItem('chm_attempted_ids') || '[]'),
@@ -37,25 +38,31 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!localStorage.getItem('chm_last_synced') && state.apiUrl) {
     syncWithGoogleSheet(true);
   }
-  // Auto-sync attended questions progress & saved AI doubts from Google Sheet across devices
+  // Auto-sync attended questions progress, bookmarks & saved AI doubts from Google Sheet across devices
   if (state.apiUrl) {
     loadProgressFromSheet(true);
+    loadBookmarksFromSheet(true);
     loadAiChatsFromSheet(true);
 
     // Real-time cross-device sync: poll every 15s while active & sync immediately on focus/visibility
     setInterval(() => {
       if (!document.hidden && state.apiUrl) {
         loadProgressFromSheet(true);
+        loadBookmarksFromSheet(true);
       }
     }, 15000);
 
     window.addEventListener('focus', () => {
-      if (state.apiUrl) loadProgressFromSheet(true);
+      if (state.apiUrl) {
+        loadProgressFromSheet(true);
+        loadBookmarksFromSheet(true);
+      }
     });
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && state.apiUrl) {
         loadProgressFromSheet(true);
+        loadBookmarksFromSheet(true);
       }
     });
   }
@@ -1988,14 +1995,107 @@ function toggleCurrentBookmark() {
   const session = state.activeSession;
   if (!session) return;
   const q = session.questions[session.currentIndex];
-  
-  if (state.bookmarks.includes(q.id)) {
-    state.bookmarks = state.bookmarks.filter(id => id !== q.id);
-  } else {
+  const nowBookmarked = !state.bookmarks.includes(q.id);
+
+  if (nowBookmarked) {
     state.bookmarks.push(q.id);
+  } else {
+    state.bookmarks = state.bookmarks.filter(id => id !== q.id);
   }
+
+  const ts = new Date().toISOString();
+  state.bookmarkSyncMap = state.bookmarkSyncMap || {};
+  state.bookmarkSyncMap[q.id] = { isBookmarked: nowBookmarked, timestamp: ts };
+  localStorage.setItem('chm_bookmark_sync_map', JSON.stringify(state.bookmarkSyncMap));
+
   saveUserData();
+  renderDashboard();
   renderCurrentQuestion();
+  postBookmarkToSheet(q.id, nowBookmarked, ts);
+}
+
+function postBookmarkToSheet(questionId, isBookmarked, timestamp) {
+  if (!state.apiUrl || !questionId) return;
+  try {
+    fetch(state.apiUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'saveBookmark',
+        questionId: questionId,
+        isBookmarked: !!isBookmarked,
+        timestamp: timestamp || new Date().toISOString()
+      })
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+let isSyncingBookmarks = false;
+async function loadBookmarksFromSheet(isAutoSync = false) {
+  if (!state.apiUrl || isSyncingBookmarks) return;
+  isSyncingBookmarks = true;
+  try {
+    const baseUrl = state.apiUrl.includes('?') ? `${state.apiUrl}&action=getBookmarks` : `${state.apiUrl}?action=getBookmarks`;
+    const fetchUrl = `${baseUrl}&_t=${Date.now()}`;
+    const res = await fetch(fetchUrl);
+    const data = await res.json();
+
+    if (data && data.status === "success" && data.bookmarkMap && typeof data.bookmarkMap === 'object') {
+      state.bookmarkSyncMap = state.bookmarkSyncMap || {};
+      const cloudMap = data.bookmarkMap;
+      const toPushUp = [];
+      let changed = false;
+
+      // 1. Merge cloud -> local using latest timestamp
+      Object.entries(cloudMap).forEach(([qId, cRec]) => {
+        const lRec = state.bookmarkSyncMap[qId];
+        const cTime = new Date(cRec.timestamp || 0).getTime();
+        const lTime = lRec ? new Date(lRec.timestamp || 0).getTime() : 0;
+
+        if (!lRec || cTime > lTime) {
+          state.bookmarkSyncMap[qId] = { isBookmarked: !!cRec.isBookmarked, timestamp: cRec.timestamp };
+          const hasLocal = state.bookmarks.includes(qId);
+          if (cRec.isBookmarked && !hasLocal) {
+            state.bookmarks.push(qId);
+            changed = true;
+          } else if (!cRec.isBookmarked && hasLocal) {
+            state.bookmarks = state.bookmarks.filter(id => id !== qId);
+            changed = true;
+          }
+        }
+      });
+
+      // 2. Push any existing local bookmarks not yet in cloud
+      state.bookmarks.forEach(qId => {
+        if (!cloudMap[qId]) {
+          const ts = (state.bookmarkSyncMap[qId] && state.bookmarkSyncMap[qId].timestamp) || new Date().toISOString();
+          state.bookmarkSyncMap[qId] = { isBookmarked: true, timestamp: ts };
+          toPushUp.push({ questionId: qId, isBookmarked: true, timestamp: ts });
+        }
+      });
+
+      if (toPushUp.length > 0) {
+        fetch(state.apiUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'syncBookmarks', items: toPushUp })
+        }).catch(() => {});
+      }
+
+      if (changed || toPushUp.length > 0) {
+        localStorage.setItem('chm_bookmarks', JSON.stringify(state.bookmarks));
+        localStorage.setItem('chm_bookmark_sync_map', JSON.stringify(state.bookmarkSyncMap));
+        renderDashboard();
+        if (state.activeSession) renderCurrentQuestion();
+      }
+    }
+  } catch (err) {
+    if (!isAutoSync) console.warn("Failed to sync bookmarks:", err);
+  } finally {
+    isSyncingBookmarks = false;
+  }
 }
 
 // Mistake Notebook Feature

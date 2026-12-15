@@ -192,11 +192,33 @@ function doGet(e) {
         total: Object.keys(chats).length,
         chats: chats
       };
+    } else if (params.action === "getBookmarks") {
+      const bmSheet = ss.getSheetByName("User_Bookmarks");
+      const bookmarkMap = {};
+      if (bmSheet && bmSheet.getLastRow() > 1) {
+        const rows = bmSheet.getDataRange().getValues();
+        for (let i = 1; i < rows.length; i++) {
+          const qId = String(rows[i][1] || "").trim();
+          if (qId) {
+            bookmarkMap[qId] = {
+              timestamp: rows[i][0],
+              isBookmarked: rows[i][2] === true || String(rows[i][2]).toUpperCase() === "TRUE"
+            };
+          }
+        }
+      }
+      const activeIds = Object.keys(bookmarkMap).filter(id => bookmarkMap[id].isBookmarked);
+      result = {
+        status: "success",
+        total: activeIds.length,
+        bookmarks: activeIds,
+        bookmarkMap: bookmarkMap
+      };
     } else if (!moduleName || moduleName.toLowerCase() === "all") {
       let allQuestions = [];
       sheets.forEach(sheet => {
         const sName = sheet.getName();
-        if (sName === "User_Progress" || sName === "Reference_Notes" || sName === "AI_Doubts") return;
+        if (sName === "User_Progress" || sName === "Reference_Notes" || sName === "AI_Doubts" || sName === "User_Bookmarks") return;
         const qList = getQuestionsFromSheet(sheet);
         allQuestions = allQuestions.concat(qList);
       });
@@ -311,6 +333,51 @@ function doPost(e) {
       return createJsonResponse({
         status: "success",
         message: `AI chat saved for ${qId}`
+      });
+    }
+
+    // ബുക്ക്മാർക്കുകൾ User_Bookmarks ഷീറ്റിലേക്ക് സേവ് ചെയ്യാൻ
+    if (data.action === "saveBookmark" || data.action === "syncBookmarks") {
+      let bmSheet = ss.getSheetByName("User_Bookmarks");
+      if (!bmSheet) {
+        bmSheet = ss.insertSheet("User_Bookmarks");
+        bmSheet.appendRow(["timestamp", "questionId", "isBookmarked"]);
+        const hRange = bmSheet.getRange(1, 1, 1, 3);
+        hRange.setBackground("#b45309");
+        hRange.setFontColor("#ffffff");
+        hRange.setFontWeight("bold");
+        bmSheet.setFrozenRows(1);
+      }
+
+      const items = data.action === "syncBookmarks" && Array.isArray(data.items)
+        ? data.items
+        : [{ questionId: data.questionId, isBookmarked: !!data.isBookmarked, timestamp: data.timestamp }];
+
+      const rows = bmSheet.getDataRange().getValues();
+      const rowIndexMap = {};
+      for (let i = 1; i < rows.length; i++) {
+        const existingId = String(rows[i][1] || "").trim();
+        if (existingId) rowIndexMap[existingId] = i + 1;
+      }
+
+      let savedBm = 0;
+      items.forEach(item => {
+        if (!item || !item.questionId) return;
+        const qId = String(item.questionId);
+        const ts = item.timestamp || new Date().toISOString();
+        const flag = !!item.isBookmarked;
+        if (rowIndexMap[qId]) {
+          bmSheet.getRange(rowIndexMap[qId], 1, 1, 3).setValues([[ts, qId, flag]]);
+        } else {
+          bmSheet.appendRow([ts, qId, flag]);
+          rowIndexMap[qId] = bmSheet.getLastRow();
+        }
+        savedBm++;
+      });
+
+      return createJsonResponse({
+        status: "success",
+        message: `${savedBm} bookmark(s) saved to User_Bookmarks sheet!`
       });
     }
     
