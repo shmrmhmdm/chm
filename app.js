@@ -1358,9 +1358,60 @@ function toggleQuestionAiBox(forceState) {
     const input = document.getElementById('ai-question-input');
     if (input) input.focus();
   } else {
+    toggleQuestionAiFullscreen(false);
     box.classList.add('hidden');
   }
 }
+
+let isAiQuestionFullscreen = false;
+function toggleQuestionAiFullscreen(forceState) {
+  const box = document.getElementById('ai-question-tutor');
+  const chatEl = document.getElementById('ai-question-chat');
+  const previewEl = document.getElementById('ai-fullscreen-q-preview');
+  const iconEl = document.getElementById('icon-ai-fullscreen');
+  const labelEl = document.getElementById('label-ai-fullscreen');
+  if (!box) return;
+
+  const nextFs = typeof forceState === 'boolean' ? forceState : !isAiQuestionFullscreen;
+  isAiQuestionFullscreen = nextFs;
+
+  if (nextFs) {
+    box.classList.remove('rounded-2xl', 'bg-violet-50/70', 'p-4', 'sm:p-5');
+    box.classList.add('fixed', 'inset-0', 'z-50', 'rounded-none', 'bg-violet-50', 'p-4', 'sm:p-6', 'flex', 'flex-col');
+    if (chatEl) {
+      chatEl.classList.remove('max-h-80');
+      chatEl.classList.add('flex-1', 'min-h-0');
+    }
+    if (previewEl && state.activeSession) {
+      const q = state.activeSession.questions[state.activeSession.currentIndex];
+      const isTranslated = Boolean(state.activeSession.translatedMap && q && state.activeSession.translatedMap[q.id]);
+      const cachedMl = (isTranslated && q) ? state.mlTranslations[q.id] : null;
+      const qText = (isTranslated && cachedMl && cachedMl.question) ? cachedMl.question : (q ? q.question : '');
+      previewEl.innerText = qText;
+      previewEl.classList.remove('hidden');
+    }
+    if (iconEl) iconEl.className = 'fa-solid fa-compress';
+    if (labelEl) labelEl.innerText = 'Exit Full Screen';
+    document.body.classList.add('overflow-hidden');
+  } else {
+    box.classList.remove('fixed', 'inset-0', 'z-50', 'rounded-none', 'bg-violet-50', 'p-6', 'flex', 'flex-col');
+    box.classList.add('rounded-2xl', 'bg-violet-50/70', 'p-4', 'sm:p-5');
+    if (chatEl) {
+      chatEl.classList.remove('flex-1', 'min-h-0');
+      chatEl.classList.add('max-h-80');
+    }
+    if (previewEl) previewEl.classList.add('hidden');
+    if (iconEl) iconEl.className = 'fa-solid fa-expand';
+    if (labelEl) labelEl.innerText = 'Full Screen';
+    document.body.classList.remove('overflow-hidden');
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && isAiQuestionFullscreen) {
+    toggleQuestionAiFullscreen(false);
+  }
+});
 
 function escapeHtmlText(str) {
   return String(str || '')

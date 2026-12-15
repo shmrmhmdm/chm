@@ -749,10 +749,19 @@
               <i class="fa-solid fa-wand-magic-sparkles text-violet-600"></i>
               <span>AI Doubt Solver (ഈ ചോദ്യത്തെക്കുറിച്ച് ചോദിക്കാം)</span>
             </div>
-            <button onclick="toggleQuestionAiBox(false)" class="text-slate-400 hover:text-slate-700 text-xs px-2 py-1 rounded-lg hover:bg-violet-100 transition" title="Close">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
+            <div class="flex items-center gap-1">
+              <button id="btn-ai-fullscreen" onclick="toggleQuestionAiFullscreen()" class="text-violet-700 hover:text-violet-900 text-xs px-2.5 py-1 rounded-lg bg-white/80 hover:bg-violet-100 border border-violet-200 transition flex items-center gap-1 font-bold" title="Full Screen / Exit Full Screen">
+                <i id="icon-ai-fullscreen" class="fa-solid fa-expand"></i>
+                <span id="label-ai-fullscreen" class="hidden sm:inline">Full Screen</span>
+              </button>
+              <button onclick="toggleQuestionAiBox(false)" class="text-slate-400 hover:text-slate-700 text-xs px-2 py-1 rounded-lg hover:bg-violet-100 transition" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
           </div>
+
+          <!-- Compact Question Preview (Shown only in Full Screen mode) -->
+          <div id="ai-fullscreen-q-preview" class="hidden bg-white/90 border border-violet-200 rounded-xl p-3 text-xs sm:text-sm font-semibold text-slate-800 max-h-28 overflow-y-auto custom-scrollbar shrink-0"></div>
 
           <!-- Quick 1-Tap Prompt Chips -->
           <div class="flex flex-wrap gap-1.5">
@@ -1291,7 +1300,7 @@
   <script src="cheatsheet_data.js"></script>
   <script src="psc_statement_model_exam.js"></script>
   <script src="psc_high_probability.js"></script>
-  <script src="app.js?v=20261215_v24"></script>
+  <script src="app.js?v=20261215_v25"></script>
 </body>
 </html>
 
