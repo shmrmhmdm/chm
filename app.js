@@ -41,6 +41,23 @@ document.addEventListener('DOMContentLoaded', () => {
   if (state.apiUrl) {
     loadProgressFromSheet(true);
     loadAiChatsFromSheet(true);
+
+    // Real-time cross-device sync: poll every 15s while active & sync immediately on focus/visibility
+    setInterval(() => {
+      if (!document.hidden && state.apiUrl) {
+        loadProgressFromSheet(true);
+      }
+    }, 15000);
+
+    window.addEventListener('focus', () => {
+      if (state.apiUrl) loadProgressFromSheet(true);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.apiUrl) {
+        loadProgressFromSheet(true);
+      }
+    });
   }
 });
 
@@ -266,6 +283,17 @@ function renderDashboard() {
     el.innerText = `${done}/${qs.length} Done`;
   };
   updatePaperProg('prog-paper-hprob', 'PSC_HIGH_PROBABILITY');
+  const hprobQs = state.questions.filter(q => q.sheetName === 'PSC_HIGH_PROBABILITY');
+  const hprobDone = hprobQs.filter(q => completedSet.has(q.id)).length;
+  const hprobRem = Math.max(0, hprobQs.length - hprobDone);
+  const hprobPct = hprobQs.length > 0 ? Math.round((hprobDone / hprobQs.length) * 100) : 0;
+  const hprobAttEl = document.getElementById('hprob-attended-text');
+  const hprobRemEl = document.getElementById('hprob-remaining-text');
+  const hprobBarEl = document.getElementById('hprob-progress-bar');
+  if (hprobAttEl) hprobAttEl.innerText = `${hprobDone} / ${hprobQs.length}`;
+  if (hprobRemEl) hprobRemEl.innerText = `ബാക്കി: ${hprobRem}`;
+  if (hprobBarEl) hprobBarEl.style.width = `${hprobPct}%`;
+
   updatePaperProg('prog-paper-stmt', 'PSC_STATEMENT_MODEL_1');
   updatePaperProg('prog-paper-028', 'PSC_CHM_028_2024');
   updatePaperProg('prog-paper-170', 'PSC_Tradesman_170_2014');
@@ -1272,7 +1300,20 @@ function renderCurrentQuestion() {
   document.getElementById('prev-btn').disabled = idx === 0;
   document.getElementById('prev-btn').classList.toggle('opacity-40', idx === 0);
 
+  updateQuizAttendedBadge();
   renderQuestionPalette();
+}
+
+function updateQuizAttendedBadge() {
+  const badge = document.getElementById('quiz-attended-live');
+  const session = state.activeSession;
+  if (!badge || !session || !Array.isArray(session.questions)) return;
+  const completedSet = new Set([
+    ...(state.attemptedIds || []),
+    ...Object.keys(state.answerHistory || {})
+  ]);
+  const doneCount = session.questions.filter(q => completedSet.has(q.id)).length;
+  badge.innerText = `Done: ${doneCount}/${session.questions.length}`;
 }
 
 // Toggle Explanation Manually in Practice Mode
@@ -1675,6 +1716,7 @@ function selectOption(optKey) {
       }
     }
     saveUserData();
+    renderDashboard();
   }
 
   renderCurrentQuestion();
@@ -4442,11 +4484,15 @@ async function syncAllProgressToSheet() {
       statusEl.innerText = `Error: ${err.message}`;
     }
   } finally {
+    isSyncingProgress = false;
     if (btn) btn.disabled = false;
   }
 }
 
+let isSyncingProgress = false;
+
 async function loadProgressFromSheet(isAutoSync = false) {
+  if (isSyncingProgress && isAutoSync) return;
   const statusEl = !isAutoSync ? document.getElementById('history-sync-status') : null;
   const btn = !isAutoSync ? document.getElementById('btn-pull-progress') : null;
   if (!state.apiUrl) {
@@ -4454,6 +4500,7 @@ async function loadProgressFromSheet(isAutoSync = false) {
     return;
   }
 
+  isSyncingProgress = true;
   if (btn) btn.disabled = true;
   if (statusEl) {
     statusEl.className = "p-3 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 block";
@@ -4461,7 +4508,8 @@ async function loadProgressFromSheet(isAutoSync = false) {
   }
 
   try {
-    const fetchUrl = state.apiUrl.includes('?') ? `${state.apiUrl}&action=getProgress` : `${state.apiUrl}?action=getProgress`;
+    const baseUrl = state.apiUrl.includes('?') ? `${state.apiUrl}&action=getProgress` : `${state.apiUrl}?action=getProgress`;
+    const fetchUrl = `${baseUrl}&_t=${Date.now()}`;
     const res = await fetch(fetchUrl);
     const data = await res.json();
 
@@ -4519,6 +4567,10 @@ async function loadProgressFromSheet(isAutoSync = false) {
 
       renderDashboard();
       updateMistakeBadge();
+      if (state.activeSession) {
+        updateQuizAttendedBadge();
+        renderQuestionPalette();
+      }
       if (!isAutoSync) {
         openAnswerHistoryView();
       }
@@ -4538,6 +4590,7 @@ async function loadProgressFromSheet(isAutoSync = false) {
       statusEl.innerText = `Error: ${err.message}. Apps Script പുതിയ കോഡ് അപ്‌ഡേറ്റ് ചെയ്ത് Deploy ചെയ്തിട്ടുണ്ടെന്ന് ഉറപ്പുവരുത്തുക.`;
     }
   } finally {
+    isSyncingProgress = false;
     if (btn) btn.disabled = false;
   }
 }
